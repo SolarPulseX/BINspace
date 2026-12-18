@@ -27,7 +27,11 @@ create table if not exists public.videos (
 );
 create index if not exists videos_category_idx on public.videos(category_id);
 
--- 3) 行级安全：公开平台，任何访客可读写（按需求“任何访客都能上传”）
+-- 3) 行级安全 + 表权限：公开平台，任何访客可读写（按需求“任何访客都能上传”）
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.categories to anon, authenticated;
+grant select, insert, update, delete on public.videos to anon, authenticated;
+
 alter table public.categories enable row level security;
 alter table public.videos enable row level security;
 

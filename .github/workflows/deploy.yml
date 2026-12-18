@@ -26,10 +26,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_MAX_UPLOAD_MB: ${{ vars.VITE_MAX_UPLOAD_MB }}
         run: npm run build
       - name: Publish dist to gh-pages
         run: |

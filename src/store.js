@@ -118,7 +118,13 @@ function createCloudStore() {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'videos' }, onChange)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, onChange)
         .subscribe();
-      return () => sb.removeChannel(ch);
+      const poll = setInterval(() => {
+        if (document.visibilityState === 'visible') onChange();
+      }, 15000);
+      return () => {
+        clearInterval(poll);
+        sb.removeChannel(ch);
+      };
     },
   };
 }
