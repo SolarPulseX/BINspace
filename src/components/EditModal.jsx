@@ -1,0 +1,53 @@
+import { useState } from 'react';
+import { IconClose } from '../icons';
+import CategorySelect from './CategorySelect';
+
+export default function EditModal({ video, categories, onAddCategory, onClose, onSave }) {
+  const [title, setTitle] = useState(video.title);
+  const [description, setDescription] = useState(video.description || '');
+  const [catId, setCatId] = useState(video.category_id || '');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setSaving(true);
+    await onSave(video.id, { title: title.trim(), description: description.trim(), category_id: catId || null });
+    setSaving(false);
+  };
+
+  return (
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form className="modal edit-modal" onSubmit={submit}>
+        <div className="modal-head">
+          <h2>编辑视频信息</h2>
+          <button type="button" className="icon-btn" onClick={onClose}>
+            <IconClose />
+          </button>
+        </div>
+        <div className="modal-body">
+          {video.thumb_url && <img className="edit-thumb" src={video.thumb_url} alt="" />}
+          <label>
+            标题
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} required />
+          </label>
+          <label>
+            分类
+            <CategorySelect value={catId} onChange={setCatId} categories={categories} onAddCategory={onAddCategory} />
+          </label>
+          <label>
+            描述
+            <textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+          </label>
+        </div>
+        <div className="modal-foot">
+          <span />
+          <div className="row">
+            <button type="button" className="btn" onClick={onClose}>取消</button>
+            <button className="btn primary" disabled={saving}>{saving ? '保存中…' : '保存'}</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}
