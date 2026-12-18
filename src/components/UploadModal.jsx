@@ -167,16 +167,16 @@ export default function UploadModal({ initialFiles, categories, defaultCat, onAd
             </>
           )}
           {!isCloud && (
-            <p className="hint">当前为本地模式：视频仅保存在本浏览器中。配置 Supabase 后即可云端共享。</p>
+            <p className="hint">当前为浏览器本地模式：视频保存在本机浏览器，适合个人预览。</p>
           )}
         </div>
 
         <div className="modal-foot">
           <span className="muted">{items.length ? `共 ${items.length} 个文件` : ''}</span>
           {allDone ? (
-            <button className="btn primary" onClick={onClose}>完成</button>
+            <button className="btn accent" onClick={onClose}>完成</button>
           ) : (
-            <button className="btn primary" disabled={busy || !ready.length} onClick={start}>
+            <button className="btn accent" disabled={busy || !ready.length} onClick={start}>
               {busy ? '上传中…' : ready.length ? `上传 ${ready.length} 个视频` : '上传视频'}
             </button>
           )}

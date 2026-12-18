@@ -18,7 +18,7 @@ export default function EditModal({ video, categories, onAddCategory, onClose, o
 
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal edit-modal" onSubmit={submit}>
+      <form className="modal edit-modal" role="dialog" aria-modal="true" onSubmit={submit}>
         <div className="modal-head">
           <h2>编辑视频信息</h2>
           <button type="button" className="icon-btn" onClick={onClose}>
@@ -44,7 +44,7 @@ export default function EditModal({ video, categories, onAddCategory, onClose, o
           <span />
           <div className="row">
             <button type="button" className="btn" onClick={onClose}>取消</button>
-            <button className="btn primary" disabled={saving}>{saving ? '保存中…' : '保存'}</button>
+            <button className="btn accent" disabled={saving}>{saving ? '保存中…' : '保存更改'}</button>
           </div>
         </div>
       </form>

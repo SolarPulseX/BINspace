@@ -82,7 +82,7 @@ export function fmtViews(n = 0) {
   return `${n} 次观看`;
 }
 
-const PALETTE = ['#ff4e45', '#ff9f1a', '#f6c445', '#3ecf8e', '#22b8cf', '#4c8dff', '#8b5cf6', '#e64980', '#20c997', '#fd7e14'];
+const PALETTE = ['#007AFF', '#00C7A3', '#FF9F0A', '#5856D6', '#FF375F', '#32ADE6', '#34C759', '#AF52DE', '#FF6B35', '#0A84FF'];
 export function colorOf(str = '') {
   let h = 0;
   for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) >>> 0;

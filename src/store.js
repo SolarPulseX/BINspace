@@ -35,7 +35,9 @@ function createCloudStore() {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', `${SB_URL}/storage/v1/object/${BUCKET}/${encodeURI(path)}`);
       xhr.setRequestHeader('apikey', SB_KEY);
-      xhr.setRequestHeader('Authorization', `Bearer ${SB_KEY}`);
+      if (SB_KEY.split('.').length === 3) {
+        xhr.setRequestHeader('Authorization', `Bearer ${SB_KEY}`);
+      }
       xhr.setRequestHeader('Content-Type', contentType || 'application/octet-stream');
       xhr.setRequestHeader('x-upsert', 'false');
       xhr.setRequestHeader('cache-control', 'max-age=31536000');

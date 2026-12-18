@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import VideoCard from './VideoCard';
-import { IconUpload } from '../icons';
+import { IconUpload, Logo } from '../icons';
 import { colorOf } from '../utils';
 
 const SORTS = {
@@ -31,35 +31,46 @@ export default function HomePage({ loading, videos, categories, counts, cat, q, 
 
   return (
     <div className="home">
-      <div className="chips">
-        {chips.map((c) => (
-          <a key={c.id} href={c.id === 'all' ? '#/' : `#/c/${c.id}`} className={`chip ${cat === c.id ? 'active' : ''}`}>
-            {c.name}
-            <em>{counts[c.id] || 0}</em>
-          </a>
-        ))}
+      <div className="chips-bar">
+        <div className="chips">
+          {chips.map((c) => (
+            <a key={c.id} href={c.id === 'all' ? '#/' : `#/c/${c.id}`} className={`chip ${cat === c.id ? 'active' : ''}`}>
+              <span>{c.name}</span>
+              <em>{counts[c.id] || 0}</em>
+            </a>
+          ))}
+        </div>
       </div>
 
       <div className="home-head">
-        <div>
+        <div className="home-title-group">
           <h1>
-            {current && <span className="cat-dot lg" style={{ background: colorOf(current.name) }}>{current.name.slice(0, 1)}</span>}
-            {current ? current.name : cat === 'all' ? '全部视频' : '分类不存在'}
+            {current && (
+              <span className="cat-dot xl" style={{ '--dot': colorOf(current.name) }}>
+                {current.name.slice(0, 1)}
+              </span>
+            )}
+            <span>{current ? current.name : cat === 'all' ? '全部视频' : '分类不存在'}</span>
           </h1>
           <p className="muted">
-            共 {list.length} 个视频
+            共 {list.length} 个素材
             {q && (
               <>
-                {' '}· 搜索 “{q}” <button className="link" onClick={clearSearch}>清除搜索</button>
+                {' '}· 搜索 “{q}”{' '}
+                <button className="link" onClick={clearSearch}>
+                  清除筛选
+                </button>
               </>
             )}
           </p>
         </div>
         <label className="sort">
-          排序
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <span>排序</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="视频排序">
             {Object.entries(SORTS).map(([k, [label]]) => (
-              <option key={k} value={k}>{label}</option>
+              <option key={k} value={k}>
+                {label}
+              </option>
             ))}
           </select>
         </label>
@@ -87,14 +98,28 @@ export default function HomePage({ loading, videos, categories, counts, cat, q, 
           ))}
         </div>
       ) : (
-        <div className="empty">
-          <div className="empty-art">🎬</div>
-          <h2>{q ? '没有找到匹配的视频' : '这里还没有视频'}</h2>
-          <p className="muted">{q ? '换个关键词试试' : '点击下方按钮，或直接把视频文件拖到页面上'}</p>
-          {!q && (
-            <button className="btn primary" onClick={onUpload}>
-              <IconUpload /> 上传视频{current && cat !== 'none' ? `到「${current.name}」` : ''}
+        <div className="empty-card">
+          <div className="empty-logo-wrap">
+            <Logo size={72} />
+          </div>
+          <h2>{q ? '没有找到匹配的视频素材' : current ? `「${current.name}」暂无视频` : '欢迎来到 BINspace 素材库'}</h2>
+          <p className="muted">
+            {q
+              ? '换个关键词试试，或清除筛选查看全部内容。'
+              : '上传本地视频，自动生成封面与画质信息，支持悬停预览与实时分类管理。'}
+          </p>
+          {q ? (
+            <button className="btn" onClick={clearSearch}>
+              清除搜索
             </button>
+          ) : (
+            <div className="empty-actions">
+              <button className="btn accent lg" onClick={onUpload}>
+                <IconUpload width="17" height="17" />
+                <span>上传视频{current && cat !== 'none' ? `到「${current.name}」` : ''}</span>
+              </button>
+              <span className="empty-tip">或直接拖拽本地视频文件到此窗口</span>
+            </div>
           )}
         </div>
       )}

@@ -15,20 +15,36 @@ function CatRow({ c, count, active, actions }) {
           setEditing(false);
         }}
       >
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setEditing(false)} maxLength={20} />
+        <input
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={() => setEditing(false)}
+          onKeyDown={(e) => e.key === 'Escape' && setEditing(false)}
+          maxLength={20}
+        />
       </form>
     );
   return (
     <a className={`sb-item cat ${active ? 'active' : ''}`} href={`#/c/${c.id}`} title={c.name}>
-      <span className="cat-dot" style={{ background: colorOf(c.name) }}>{c.name.slice(0, 1)}</span>
+      <span className="cat-dot" style={{ '--dot': colorOf(c.name) }}>
+        {c.name.slice(0, 1)}
+      </span>
       <span className="sb-label">{c.name}</span>
       <span className="sb-count">{count || 0}</span>
       <span className="sb-actions" onClick={(e) => e.preventDefault()}>
-        <button title="重命名" onClick={() => { setName(c.name); setEditing(true); }}>
-          <IconEdit />
+        <button
+          title="重命名"
+          aria-label="重命名分类"
+          onClick={() => {
+            setName(c.name);
+            setEditing(true);
+          }}
+        >
+          <IconEdit width="14" height="14" />
         </button>
-        <button title="删除分类" onClick={() => actions.deleteCategory(c)}>
-          <IconTrash />
+        <button title="删除分类" aria-label="删除分类" onClick={() => actions.deleteCategory(c)}>
+          <IconTrash width="14" height="14" />
         </button>
       </span>
     </a>
@@ -41,15 +57,22 @@ export default function Sidebar({ mode, open, onClose, categories, counts, activ
 
   if (mode === 'mini')
     return (
-      <nav className="rail">
-        <a className={`rail-item ${active === 'all' ? 'active' : ''}`} href="#/">
+      <nav className="rail" aria-label="分类导航">
+        <a className={`rail-item ${active === 'all' ? 'active' : ''}`} href="#/" title="全部视频">
           <IconHome />
-          <span>首页</span>
+          <span>全部</span>
         </a>
         <div className="rail-cats">
           {categories.map((c) => (
-            <a key={c.id} className={`rail-item ${active === c.id ? 'active' : ''}`} href={`#/c/${c.id}`} title={`${c.name} (${counts[c.id] || 0})`}>
-              <span className="cat-dot lg" style={{ background: colorOf(c.name) }}>{c.name.slice(0, 1)}</span>
+            <a
+              key={c.id}
+              className={`rail-item ${active === c.id ? 'active' : ''}`}
+              href={`#/c/${c.id}`}
+              title={`${c.name} (${counts[c.id] || 0})`}
+            >
+              <span className="cat-dot lg" style={{ '--dot': colorOf(c.name) }}>
+                {c.name.slice(0, 1)}
+              </span>
               <span>{c.name}</span>
             </a>
           ))}
@@ -65,42 +88,47 @@ export default function Sidebar({ mode, open, onClose, categories, counts, activ
   };
 
   const body = (
-    <nav className="sidebar">
+    <nav className="sidebar" aria-label="侧边栏">
       {mode === 'drawer' && (
         <div className="drawer-head">
-          <button className="icon-btn" onClick={onClose}>
+          <button className="icon-btn" onClick={onClose} aria-label="关闭侧边栏">
             <IconMenu />
           </button>
           <a className="logo" href="#/">
-            <Logo />
-            <span>素材库</span>
+            <Logo size={26} />
+            <span className="logo-word">BINspace</span>
           </a>
         </div>
       )}
+
       <div className="sb-section">
+        <div className="sb-heading">探索</div>
         <a className={`sb-item ${active === 'all' ? 'active' : ''}`} href="#/">
-          <IconHome />
+          <IconHome width="18" height="18" />
           <span className="sb-label">全部视频</span>
           <span className="sb-count">{counts.all || 0}</span>
         </a>
         {counts.none > 0 && (
           <a className={`sb-item ${active === 'none' ? 'active' : ''}`} href="#/c/none">
-            <IconFolder />
+            <IconFolder width="18" height="18" />
             <span className="sb-label">未分类</span>
             <span className="sb-count">{counts.none}</span>
           </a>
         )}
       </div>
-      <div className="sb-section">
+
+      <div className="sb-section grow">
         <div className="sb-title">
           <span>素材分类</span>
-          <button className="icon-btn sm" title="新建分类" onClick={() => setAdding(true)}>
-            <IconPlus />
+          <button className="icon-btn xs" title="新建分类" aria-label="新建分类" onClick={() => setAdding(true)}>
+            <IconPlus width="16" height="16" />
           </button>
         </div>
-        {categories.map((c) => (
-          <CatRow key={c.id} c={c} count={counts[c.id]} active={active === c.id} actions={actions} />
-        ))}
+        <div className="sb-list">
+          {categories.map((c) => (
+            <CatRow key={c.id} c={c} count={counts[c.id]} active={active === c.id} actions={actions} />
+          ))}
+        </div>
         {adding ? (
           <form className="sb-input-row" onSubmit={submitNew}>
             <input
@@ -115,23 +143,24 @@ export default function Sidebar({ mode, open, onClose, categories, counts, activ
           </form>
         ) : (
           <button className="sb-item add" onClick={() => setAdding(true)}>
-            <IconPlus />
+            <IconPlus width="17" height="17" />
             <span className="sb-label">新建分类</span>
           </button>
         )}
       </div>
+
       <div className="sb-foot">
         <div className={`mode ${isCloud ? 'cloud' : 'local'}`}>
           <i />
           {isCloud ? (
             <>
-              <IconCloud /> 云端实时同步中
+              <IconCloud width="14" height="14" /> 云端实时同步
             </>
           ) : (
-            '本地模式（仅本机可见）'
+            '当前为本地浏览器存储'
           )}
         </div>
-        <p>拖拽视频到页面任意位置即可上传</p>
+        <p>将视频拖入窗口任意处即可上传</p>
       </div>
     </nav>
   );

@@ -26,9 +26,9 @@ function useRoute() {
 }
 
 function useWide() {
-  const [wide, setWide] = useState(() => window.innerWidth >= 1100);
+  const [wide, setWide] = useState(() => window.innerWidth >= 1080);
   useEffect(() => {
-    const f = () => setWide(window.innerWidth >= 1100);
+    const f = () => setWide(window.innerWidth >= 1080);
     window.addEventListener('resize', f);
     return () => window.removeEventListener('resize', f);
   }, []);
@@ -46,15 +46,15 @@ export default function App() {
   const [q, setQ] = useState('');
   const [railFull, setRailFull] = useState(true);
   const [drawer, setDrawer] = useState(false);
-  const [upload, setUpload] = useState(null); // { files: File[] } | null
+  const [upload, setUpload] = useState(null);
   const [editing, setEditing] = useState(null);
   const [dragging, setDragging] = useState(false);
-  const [theme, setTheme] = useState(() => localStorage.getItem('vh-theme') || 'dark');
+  const [theme, setTheme] = useState(() => localStorage.getItem('vh-theme-v2') || 'light');
   const [lastCat, setLastCat] = useState('all');
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem('vh-theme', theme);
+    localStorage.setItem('vh-theme-v2', theme);
   }, [theme]);
 
   const refresh = useCallback(async () => {
@@ -70,24 +70,30 @@ export default function App() {
     }
   }, []);
 
-  // 初始加载 + 实时订阅（云端：Supabase Realtime；本地：跨标签页广播）
+  // 初始加载 + 实时订阅 + 切回标签页自动同步
   useEffect(() => {
     refresh();
     let t;
-    const unsub = store.subscribe(() => {
+    const debounced = () => {
       clearTimeout(t);
       t = setTimeout(refresh, 250);
-    });
+    };
+    const unsub = store.subscribe(debounced);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearTimeout(t);
       unsub();
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [refresh]);
 
   useEffect(() => {
     if (route.page === 'home') setLastCat(route.cat);
     setDrawer(false);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }, [route.page, route.cat, route.id]);
 
   // 全局拖拽上传
@@ -111,7 +117,9 @@ export default function App() {
       e.preventDefault();
       dragDepth.current = 0;
       setDragging(false);
-      const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v|ogv)$/i.test(f.name));
+      const files = [...e.dataTransfer.files].filter(
+        (f) => f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v|ogv)$/i.test(f.name)
+      );
       if (!files.length) return toast('请拖入视频文件', 'error');
       setUpload((u) => ({ files: [...(u?.files || []), ...files] }));
     };
@@ -161,7 +169,7 @@ export default function App() {
       }
     },
     async deleteCategory(c) {
-      if (!confirm(`删除分类「${c.name}」？\n该分类下的视频不会被删除，会移到「未分类」。`)) return;
+      if (!confirm(`删除分类「${c.name}」？\n该分类下的视频不会被删除，将移至「未分类」。`)) return;
       try {
         await store.deleteCategory(c.id);
         if (route.cat === c.id) location.hash = '#/';
@@ -175,7 +183,9 @@ export default function App() {
       if (!confirm(`确定删除视频「${v.title}」？此操作不可恢复。`)) return;
       try {
         await store.deleteVideo(v);
-        if (route.page === 'watch' && route.id === v.id) location.hash = lastCat === 'all' ? '#/' : `#/c/${lastCat}`;
+        if (route.page === 'watch' && route.id === v.id) {
+          location.hash = lastCat === 'all' ? '#/' : `#/c/${lastCat}`;
+        }
         toast('视频已删除');
         refresh();
       } catch (e) {
@@ -185,7 +195,7 @@ export default function App() {
     async saveVideo(id, patch) {
       try {
         await store.updateVideo(id, patch);
-        toast('已保存');
+        toast('更改已保存');
         setEditing(null);
         refresh();
       } catch (e) {
@@ -200,9 +210,9 @@ export default function App() {
   const activeCat = isWatch ? currentVideo?.category_id || 'none' : route.cat;
 
   const onMenu = () => (sidebarMode === 'drawer' ? setDrawer((d) => !d) : setRailFull((f) => !f));
-  const onSearch = (val) => {
+  const onSearch = (val, submit = false) => {
     setQ(val);
-    if (isWatch) location.hash = '#/';
+    if (submit && isWatch) location.hash = '#/';
   };
 
   return (
@@ -280,8 +290,9 @@ export default function App() {
       {dragging && (
         <div className="drop-overlay">
           <div className="drop-box">
-            <div className="drop-icon">⬆</div>
-            松开鼠标即可上传视频
+            <img src="./logo.png" alt="" width="56" height="56" className="drop-logo" />
+            <strong>松开即可上传视频</strong>
+            <span>支持 MP4、MOV、WebM 等多文件同时拖入</span>
           </div>
         </div>
       )}

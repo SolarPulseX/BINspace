@@ -4,42 +4,66 @@ import { IconMenu, IconSearch, IconUpload, IconSun, IconMoon, IconClose, Logo } 
 export default function Header({ q, onSearch, onMenu, onUpload, theme, onTheme }) {
   const [val, setVal] = useState(q);
   useEffect(() => setVal(q), [q]);
+
   const submit = (e) => {
     e.preventDefault();
-    onSearch(val.trim());
+    onSearch(val.trim(), true);
   };
+
   return (
     <header className="header">
       <div className="h-left">
-        <button className="icon-btn" onClick={onMenu} title="菜单">
+        <button className="icon-btn" onClick={onMenu} title="切换侧边栏" aria-label="切换侧边栏">
           <IconMenu />
         </button>
-        <a className="logo" href="#/" onClick={() => onSearch('')}>
-          <Logo />
-          <span>素材库</span>
-          <sup>STUDIO</sup>
+        <a className="logo" href="#/" onClick={() => onSearch('', false)}>
+          <Logo size={28} />
+          <span className="logo-word">BINspace</span>
+          <span className="logo-sub">素材库</span>
         </a>
       </div>
+
       <form className="search" onSubmit={submit}>
-        <div className="search-box">
-          <input value={val} onChange={(e) => setVal(e.target.value)} placeholder="搜索视频素材标题 / 描述" />
+        <div className="search-pill">
+          <IconSearch className="search-ico" />
+          <input
+            value={val}
+            onChange={(e) => {
+              setVal(e.target.value);
+              onSearch(e.target.value.trim(), false);
+            }}
+            placeholder="搜索视频素材、分类或描述"
+            aria-label="搜索视频素材"
+          />
           {val && (
-            <button type="button" className="icon-btn sm" onClick={() => { setVal(''); onSearch(''); }} title="清除">
-              <IconClose />
+            <button
+              type="button"
+              className="search-clear"
+              onClick={() => {
+                setVal('');
+                onSearch('', false);
+              }}
+              title="清除搜索"
+              aria-label="清除搜索"
+            >
+              <IconClose width="14" height="14" />
             </button>
           )}
         </div>
-        <button className="search-btn" type="submit" title="搜索">
-          <IconSearch />
-        </button>
       </form>
+
       <div className="h-right">
-        <button className="icon-btn" onClick={onTheme} title={theme === 'dark' ? '浅色模式' : '深色模式'}>
+        <button
+          className="icon-btn"
+          onClick={onTheme}
+          title={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+          aria-label={theme === 'dark' ? '切换浅色外观' : '切换深色外观'}
+        >
           {theme === 'dark' ? <IconSun /> : <IconMoon />}
         </button>
-        <button className="btn upload-btn" onClick={onUpload}>
-          <IconUpload />
-          <span>上传</span>
+        <button className="btn accent upload-btn" onClick={onUpload}>
+          <IconUpload width="16" height="16" />
+          <span>上传视频</span>
         </button>
       </div>
     </header>
