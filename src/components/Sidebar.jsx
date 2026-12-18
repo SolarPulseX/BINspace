@@ -1,10 +1,23 @@
 import { useState } from 'react';
-import { IconHome, IconPlus, IconEdit, IconTrash, IconFolder, IconCloud, Logo, IconMenu } from '../icons';
+import {
+  IconSparkles,
+  IconVideo,
+  IconImage,
+  IconPlus,
+  IconEdit,
+  IconTrash,
+  IconFolder,
+  IconCloud,
+  Logo,
+  IconMenu,
+} from '../icons';
 import { colorOf } from '../utils';
 
-function CatRow({ c, count, active, actions }) {
+function CatRow({ c, kind, count, active, actions }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(c.name);
+  const base = kind === 'image' ? '#/images' : '#/videos';
+
   if (editing)
     return (
       <form
@@ -26,7 +39,7 @@ function CatRow({ c, count, active, actions }) {
       </form>
     );
   return (
-    <a className={`sb-item cat ${active ? 'active' : ''}`} href={`#/c/${c.id}`} title={c.name}>
+    <a className={`sb-item cat ${active ? 'active' : ''}`} href={`${base}/${c.id}`} title={c.name}>
       <span className="cat-dot" style={{ '--dot': colorOf(c.name) }}>
         {c.name.slice(0, 1)}
       </span>
@@ -51,24 +64,114 @@ function CatRow({ c, count, active, actions }) {
   );
 }
 
-export default function Sidebar({ mode, open, onClose, categories, counts, active, actions, isCloud }) {
+function MediaGroup({ kind, title, icon, categories, counts, activeKind, activeCat, actions }) {
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
+  const base = kind === 'image' ? '#/images' : '#/videos';
+  const allLabel = kind === 'image' ? '全部图片' : '全部视频';
+  const isAll = activeKind === kind && activeCat === 'all';
+  const isNone = activeKind === kind && activeCat === 'none';
+
+  const submitNew = async (e) => {
+    e.preventDefault();
+    if (newName.trim()) await actions.addCategory(newName, kind);
+    setNewName('');
+    setAdding(false);
+  };
+
+  return (
+    <div className="sb-section">
+      <div className="sb-title">
+        <span>{title}</span>
+        <button
+          className="icon-btn xs"
+          title={`新建${title}分类`}
+          aria-label={`新建${title}分类`}
+          onClick={() => setAdding(true)}
+        >
+          <IconPlus width="15" height="15" />
+        </button>
+      </div>
+      <div className="sb-list">
+        <a className={`sb-item ${isAll ? 'active' : ''}`} href={base}>
+          {icon}
+          <span className="sb-label">{allLabel}</span>
+          <span className="sb-count">{counts.all || 0}</span>
+        </a>
+        {counts.none > 0 && (
+          <a className={`sb-item ${isNone ? 'active' : ''}`} href={`${base}/none`}>
+            <IconFolder width="17" height="17" />
+            <span className="sb-label">未分类</span>
+            <span className="sb-count">{counts.none}</span>
+          </a>
+        )}
+        {categories.map((c) => (
+          <CatRow
+            key={c.id}
+            c={c}
+            kind={kind}
+            count={counts[c.id]}
+            active={activeKind === kind && activeCat === c.id}
+            actions={actions}
+          />
+        ))}
+      </div>
+      {adding ? (
+        <form className="sb-input-row" onSubmit={submitNew}>
+          <input
+            autoFocus
+            placeholder={`新${title}分类，回车确认`}
+            value={newName}
+            maxLength={20}
+            onChange={(e) => setNewName(e.target.value)}
+            onBlur={submitNew}
+            onKeyDown={(e) => e.key === 'Escape' && (setNewName(''), setAdding(false))}
+          />
+        </form>
+      ) : (
+        <button className="sb-item add" onClick={() => setAdding(true)}>
+          <IconPlus width="16" height="16" />
+          <span className="sb-label">新建分类</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function Sidebar({ mode, open, onClose, categories, counts, activePage, activeKind, activeCat, actions, isCloud }) {
+  const videoCats = categories.filter((c) => c.kind === 'video');
+  const imageCats = categories.filter((c) => c.kind === 'image');
 
   if (mode === 'mini')
     return (
-      <nav className="rail" aria-label="分类导航">
-        <a className={`rail-item ${active === 'all' ? 'active' : ''}`} href="#/" title="全部视频">
-          <IconHome />
-          <span>全部</span>
+      <nav className="rail" aria-label="快捷导航">
+        <a className={`rail-item ${activePage === 'brand' ? 'active' : ''}`} href="#/" title="品牌主页">
+          <IconSparkles />
+          <span>主页</span>
+        </a>
+        <a
+          className={`rail-item ${activePage !== 'brand' && activeKind === 'video' ? 'active' : ''}`}
+          href="#/videos"
+          title="视频类"
+        >
+          <IconVideo />
+          <span>视频类</span>
+        </a>
+        <a
+          className={`rail-item ${activePage !== 'brand' && activeKind === 'image' ? 'active' : ''}`}
+          href="#/images"
+          title="图片类"
+        >
+          <IconImage />
+          <span>图片类</span>
         </a>
         <div className="rail-cats">
-          {categories.map((c) => (
+          {(activeKind === 'image' ? imageCats : videoCats).map((c) => (
             <a
               key={c.id}
-              className={`rail-item ${active === c.id ? 'active' : ''}`}
-              href={`#/c/${c.id}`}
-              title={`${c.name} (${counts[c.id] || 0})`}
+              className={`rail-item ${activeCat === c.id ? 'active' : ''}`}
+              href={`#/${c.kind === 'image' ? 'images' : 'videos'}/${c.id}`}
+              title={`${c.name} (${counts[c.kind]?.[c.id] || 0})`}
             >
               <span className="cat-dot lg" style={{ '--dot': colorOf(c.name) }}>
                 {c.name.slice(0, 1)}
@@ -79,13 +182,6 @@ export default function Sidebar({ mode, open, onClose, categories, counts, activ
         </div>
       </nav>
     );
-
-  const submitNew = async (e) => {
-    e.preventDefault();
-    if (newName.trim()) await actions.addCategory(newName);
-    setNewName('');
-    setAdding(false);
-  };
 
   const body = (
     <nav className="sidebar" aria-label="侧边栏">
@@ -102,52 +198,33 @@ export default function Sidebar({ mode, open, onClose, categories, counts, activ
       )}
 
       <div className="sb-section">
-        <div className="sb-heading">探索</div>
-        <a className={`sb-item ${active === 'all' ? 'active' : ''}`} href="#/">
-          <IconHome width="18" height="18" />
-          <span className="sb-label">全部视频</span>
-          <span className="sb-count">{counts.all || 0}</span>
+        <a className={`sb-item ${activePage === 'brand' ? 'active' : ''}`} href="#/">
+          <IconSparkles width="18" height="18" />
+          <span className="sb-label">品牌主页</span>
         </a>
-        {counts.none > 0 && (
-          <a className={`sb-item ${active === 'none' ? 'active' : ''}`} href="#/c/none">
-            <IconFolder width="18" height="18" />
-            <span className="sb-label">未分类</span>
-            <span className="sb-count">{counts.none}</span>
-          </a>
-        )}
       </div>
 
-      <div className="sb-section grow">
-        <div className="sb-title">
-          <span>素材分类</span>
-          <button className="icon-btn xs" title="新建分类" aria-label="新建分类" onClick={() => setAdding(true)}>
-            <IconPlus width="16" height="16" />
-          </button>
-        </div>
-        <div className="sb-list">
-          {categories.map((c) => (
-            <CatRow key={c.id} c={c} count={counts[c.id]} active={active === c.id} actions={actions} />
-          ))}
-        </div>
-        {adding ? (
-          <form className="sb-input-row" onSubmit={submitNew}>
-            <input
-              autoFocus
-              placeholder="输入分类名称，回车确认"
-              value={newName}
-              maxLength={20}
-              onChange={(e) => setNewName(e.target.value)}
-              onBlur={submitNew}
-              onKeyDown={(e) => e.key === 'Escape' && (setNewName(''), setAdding(false))}
-            />
-          </form>
-        ) : (
-          <button className="sb-item add" onClick={() => setAdding(true)}>
-            <IconPlus width="17" height="17" />
-            <span className="sb-label">新建分类</span>
-          </button>
-        )}
-      </div>
+      <MediaGroup
+        kind="video"
+        title="视频类"
+        icon={<IconVideo width="18" height="18" />}
+        categories={videoCats}
+        counts={counts.video}
+        activeKind={activePage === 'brand' ? null : activeKind}
+        activeCat={activeCat}
+        actions={actions}
+      />
+
+      <MediaGroup
+        kind="image"
+        title="图片类"
+        icon={<IconImage width="18" height="18" />}
+        categories={imageCats}
+        counts={counts.image}
+        activeKind={activePage === 'brand' ? null : activeKind}
+        activeCat={activeCat}
+        actions={actions}
+      />
 
       <div className="sb-foot">
         <div className={`mode ${isCloud ? 'cloud' : 'local'}`}>
@@ -160,7 +237,7 @@ export default function Sidebar({ mode, open, onClose, categories, counts, activ
             '当前为本地浏览器存储'
           )}
         </div>
-        <p>将视频拖入窗口任意处即可上传</p>
+        <p>拖拽视频或图片到窗口即可上传</p>
       </div>
     </nav>
   );

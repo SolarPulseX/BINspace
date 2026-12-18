@@ -40,10 +40,43 @@ export const IconUpload = S(
 
 export const IconHome = S(
   <>
-    <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
-    <rect x="13.5" y="3" width="7.5" height="7.5" rx="2" />
-    <rect x="3" y="13.5" width="7.5" height="7.5" rx="2" />
-    <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" />
+    <path d="M3 10.5 12 3l9 7.5" />
+    <path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.5" />
+  </>
+);
+
+export const IconVideo = S(
+  <>
+    <rect x="2.5" y="4.5" width="19" height="15" rx="3.2" />
+    <polygon points="10,9 15.5,12 10,15" fill="currentColor" stroke="none" />
+  </>
+);
+
+export const IconImage = S(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <circle cx="9" cy="9.5" r="1.6" />
+    <path d="m21 15.5-5-5L7 19.5" />
+  </>
+);
+
+export const IconSparkles = S(
+  <>
+    <path d="M12 3 13.8 8.2 19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+    <path d="M19 3v3M17.5 4.5h3M5 17v2.5M3.75 18.25h2.5" />
+  </>
+);
+
+export const IconExpand = S(
+  <>
+    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+  </>
+);
+
+export const IconArrowRight = S(
+  <>
+    <path d="M5 12h14" />
+    <path d="m13 6 6 6-6 6" />
   </>
 );
 
@@ -131,9 +164,9 @@ export const IconBack = S(
   </>
 );
 
-export const Logo = ({ size = 28 }) => (
+export const Logo = ({ size = 28, className = '' }) => (
   <img
-    className="brand-logo"
+    className={`brand-logo ${className}`.trim()}
     src="./logo.png?v=2"
     alt="BINspace"
     width={size}

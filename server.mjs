@@ -28,6 +28,9 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
   '.ico': 'image/x-icon',
   '.mp4': 'video/mp4',
   '.m4v': 'video/mp4',
@@ -39,8 +42,9 @@ const MIME = {
 };
 
 const VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv', 'ogv', 'avi']);
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'bmp', 'svg']);
 const THUMB_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp']);
-const SAFE_MEDIA = /^[a-f0-9-]+\.(mp4|webm|mov|m4v|mkv|ogv|avi|jpg|jpeg|png|webp)$/i;
+const SAFE_MEDIA = /^[a-f0-9-]+\.(mp4|webm|mov|m4v|mkv|ogv|avi|jpg|jpeg|png|webp|gif|avif|bmp|svg)$/i;
 
 function loadDb() {
   if (fs.existsSync(DB_FILE)) {
@@ -279,9 +283,11 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/categories' && method === 'POST') {
       const body = await readJson(req);
       const name = String(body.name || '').trim().slice(0, 30);
+      const kind = body.kind === 'image' ? 'image' : 'video';
       if (!name) return sendJson(res, 400, { error: '分类名称不能为空' });
-      if (db.categories.some((c) => c.name === name)) return sendJson(res, 409, { error: '分类已存在' });
-      const cat = { id: crypto.randomUUID(), name, created_at: new Date().toISOString() };
+      if (db.categories.some((c) => c.name === name && (c.kind || 'video') === kind))
+        return sendJson(res, 409, { error: '分类已存在' });
+      const cat = { id: crypto.randomUUID(), name, kind, created_at: new Date().toISOString() };
       db.categories.push(cat);
       saveDb(db);
       broadcast();
@@ -317,10 +323,11 @@ const server = http.createServer(async (req, res) => {
     // Chunked Upload
     if (pathname === '/api/upload/init' && method === 'POST') {
       const body = await readJson(req);
-      const kind = body.kind === 'thumb' ? 'thumb' : 'video';
-      const rawExt = String(body.ext || (kind === 'thumb' ? 'jpg' : 'mp4')).toLowerCase().replace(/[^a-z0-9]/g, '');
-      const allowed = kind === 'thumb' ? THUMB_EXTS : VIDEO_EXTS;
-      const ext = allowed.has(rawExt) ? rawExt : kind === 'thumb' ? 'jpg' : 'mp4';
+      const kind = body.kind === 'thumb' ? 'thumb' : body.kind === 'image' ? 'image' : 'video';
+      const fallback = kind === 'thumb' ? 'jpg' : kind === 'image' ? 'png' : 'mp4';
+      const rawExt = String(body.ext || fallback).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const allowed = kind === 'thumb' ? THUMB_EXTS : kind === 'image' ? IMAGE_EXTS : VIDEO_EXTS;
+      const ext = allowed.has(rawExt) ? rawExt : fallback;
       const maxBytes = kind === 'thumb' ? MAX_THUMB_BYTES : MAX_VIDEO_BYTES;
       if (Number(body.size || 0) > maxBytes) {
         return sendJson(res, 413, { error: `文件超过 ${Math.round(maxBytes / 1024 / 1024)}MB 限制` });
@@ -384,9 +391,10 @@ const server = http.createServer(async (req, res) => {
       const catId = body.category_id && db.categories.some((c) => c.id === body.category_id) ? body.category_id : null;
       const row = {
         id: crypto.randomUUID(),
-        title: String(body.title || '未命名视频').trim().slice(0, 120) || '未命名视频',
+        title: String(body.title || '未命名素材').trim().slice(0, 120) || '未命名素材',
         description: String(body.description || '').trim().slice(0, 2000),
         category_id: catId,
+        media_type: body.media_type === 'image' ? 'image' : 'video',
         video_path: videoPath,
         thumb_path: thumbPath && fs.existsSync(path.join(UPLOAD_DIR, thumbPath)) ? thumbPath : null,
         duration: Number(body.duration || 0) || 0,

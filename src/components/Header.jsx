@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { IconMenu, IconSearch, IconUpload, IconSun, IconMoon, IconClose, Logo } from '../icons';
 
-export default function Header({ q, onSearch, onMenu, onUpload, theme, onTheme }) {
+export default function Header({ q, onSearch, onMenu, onUpload, theme, onTheme, activeTab }) {
   const [val, setVal] = useState(q);
   useEffect(() => setVal(q), [q]);
 
@@ -19,8 +19,18 @@ export default function Header({ q, onSearch, onMenu, onUpload, theme, onTheme }
         <a className="logo" href="#/" onClick={() => onSearch('', false)}>
           <Logo size={28} />
           <span className="logo-word">BINspace</span>
-          <span className="logo-sub">素材库</span>
         </a>
+        <nav className="top-nav" aria-label="主栏目">
+          <a href="#/" className={activeTab === 'brand' ? 'active' : ''}>
+            主页
+          </a>
+          <a href="#/videos" className={activeTab === 'video' ? 'active' : ''}>
+            视频类
+          </a>
+          <a href="#/images" className={activeTab === 'image' ? 'active' : ''}>
+            图片类
+          </a>
+        </nav>
       </div>
 
       <form className="search" onSubmit={submit}>
@@ -32,8 +42,8 @@ export default function Header({ q, onSearch, onMenu, onUpload, theme, onTheme }
               setVal(e.target.value);
               onSearch(e.target.value.trim(), false);
             }}
-            placeholder="搜索视频素材、分类或描述"
-            aria-label="搜索视频素材"
+            placeholder="搜索视频、图片、分类或描述"
+            aria-label="搜索素材"
           />
           {val && (
             <button
@@ -63,7 +73,7 @@ export default function Header({ q, onSearch, onMenu, onUpload, theme, onTheme }
         </button>
         <button className="btn accent upload-btn" onClick={onUpload}>
           <IconUpload width="16" height="16" />
-          <span>上传视频</span>
+          <span>上传素材</span>
         </button>
       </div>
     </header>

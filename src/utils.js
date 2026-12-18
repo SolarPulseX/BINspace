@@ -1,3 +1,11 @@
+export function isImageFile(file) {
+  return Boolean(file && (file.type?.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|bmp|svg)$/i.test(file.name || '')));
+}
+
+export function isVideoFile(file) {
+  return Boolean(file && (file.type?.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v|ogv|avi)$/i.test(file.name || '')));
+}
+
 // 读取本地视频元信息 + 截取封面帧
 export function probeVideo(file) {
   return new Promise((resolve) => {
@@ -12,7 +20,7 @@ export function probeVideo(file) {
       if (done) return;
       done = true;
       URL.revokeObjectURL(url);
-      resolve(res);
+      resolve({ media_type: 'video', ...res });
     };
     const timer = setTimeout(() => finish({ duration: 0, width: 0, height: 0, thumbBlob: null }), 15000);
     v.onerror = () => {
@@ -39,6 +47,54 @@ export function probeVideo(file) {
       }
     };
   });
+}
+
+// 读取本地图片尺寸；大于 1.5MB 的非 GIF/PNG/SVG 大图生成轻量缩略图，其余保留原图清晰度与透明/动图
+export function probeImage(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    let done = false;
+    const finish = (res) => {
+      if (done) return;
+      done = true;
+      URL.revokeObjectURL(url);
+      resolve({ media_type: 'image', duration: 0, ...res });
+    };
+    const timer = setTimeout(() => finish({ width: 0, height: 0, thumbBlob: null }), 10000);
+    img.onerror = () => {
+      clearTimeout(timer);
+      finish({ width: 0, height: 0, thumbBlob: null });
+    };
+    img.onload = () => {
+      clearTimeout(timer);
+      const width = img.naturalWidth || 0;
+      const height = img.naturalHeight || 0;
+      const keepOriginal =
+        file.size <= 1.5 * 1024 * 1024 ||
+        /gif|svg|png/i.test(file.type || '') ||
+        /\.(gif|svg|png)$/i.test(file.name || '');
+      if (keepOriginal || !width) {
+        return finish({ width, height, thumbBlob: null });
+      }
+      try {
+        const maxW = 960;
+        const scale = width > maxW ? maxW / width : 1;
+        const c = document.createElement('canvas');
+        c.width = Math.round(width * scale);
+        c.height = Math.round(height * scale);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob((b) => finish({ width, height, thumbBlob: b }), 'image/jpeg', 0.84);
+      } catch {
+        finish({ width, height, thumbBlob: null });
+      }
+    };
+    img.src = url;
+  });
+}
+
+export function probeMedia(file) {
+  return isImageFile(file) ? probeImage(file) : probeVideo(file);
 }
 
 export function fmtDuration(s) {
@@ -76,10 +132,16 @@ export function timeAgo(iso) {
   return '刚刚';
 }
 
-export function fmtViews(n = 0) {
-  if (n >= 1e8) return `${(n / 1e8).toFixed(1)}亿次观看`;
-  if (n >= 1e4) return `${(n / 1e4).toFixed(1)}万次观看`;
-  return `${n} 次观看`;
+export function fmtViews(n = 0, type = 'video') {
+  const unit = type === 'image' ? '次浏览' : '次观看';
+  if (n >= 1e8) return `${(n / 1e8).toFixed(1)}亿${unit}`;
+  if (n >= 1e4) return `${(n / 1e4).toFixed(1)}万${unit}`;
+  return `${n} ${unit}`;
+}
+
+export function extLabel(path = '') {
+  const m = /\.([a-z0-9]+)(?:\?|$)/i.exec(path || '');
+  return m ? m[1].toUpperCase() : '';
 }
 
 const PALETTE = ['#007AFF', '#00C7A3', '#FF9F0A', '#5856D6', '#FF375F', '#32ADE6', '#34C759', '#AF52DE', '#FF6B35', '#0A84FF'];

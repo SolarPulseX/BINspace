@@ -1,18 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { store, isCloud } from './store';
+import { isImageFile, isVideoFile } from './utils';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
+import BrandHome from './components/BrandHome';
 import HomePage from './components/HomePage';
 import WatchPage from './components/WatchPage';
 import UploadModal from './components/UploadModal';
 import EditModal from './components/EditModal';
+import SplashLoader from './components/SplashLoader';
 import { useToast } from './components/Toast';
 
 function parseHash(h) {
-  const p = h.replace(/^#\/?/, '').split('/').map((s) => decodeURIComponent(s));
-  if (p[0] === 'watch' && p[1]) return { page: 'watch', id: p[1] };
-  if (p[0] === 'c' && p[1]) return { page: 'home', cat: p[1] };
-  return { page: 'home', cat: 'all' };
+  const raw = (h || '').replace(/^#\/?/, '').split('?')[0];
+  if (!raw) return { page: 'brand' };
+  const p = raw.split('/').map((s) => {
+    try {
+      return decodeURIComponent(s);
+    } catch {
+      return s;
+    }
+  });
+  if ((p[0] === 'watch' || p[0] === 'view') && p[1]) return { page: 'watch', id: p[1] };
+  if (p[0] === 'videos') return { page: 'browse', kind: 'video', cat: p[1] || 'all' };
+  if (p[0] === 'images') return { page: 'browse', kind: 'image', cat: p[1] || 'all' };
+  if (p[0] === 'c' && p[1]) return { page: 'legacyCat', cat: p[1] };
+  return { page: 'brand' };
 }
 
 function useRoute() {
@@ -40,17 +53,17 @@ export default function App() {
   const route = useRoute();
   const wide = useWide();
   const [categories, setCategories] = useState([]);
-  const [videos, setVideos] = useState([]);
+  const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const [railFull, setRailFull] = useState(true);
   const [drawer, setDrawer] = useState(false);
-  const [upload, setUpload] = useState(null);
+  const [upload, setUpload] = useState(null); // { files: File[], kind: 'video' | 'image' }
   const [editing, setEditing] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [theme, setTheme] = useState(() => localStorage.getItem('vh-theme-v2') || 'light');
-  const [lastCat, setLastCat] = useState('all');
+  const [lastBrowse, setLastBrowse] = useState('#/videos');
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -61,7 +74,7 @@ export default function App() {
     try {
       const [c, v] = await Promise.all([store.listCategories(), store.listVideos()]);
       setCategories(c);
-      setVideos(v);
+      setItems(v);
       setLoadError('');
     } catch (e) {
       setLoadError(e.message || String(e));
@@ -70,7 +83,6 @@ export default function App() {
     }
   }, []);
 
-  // 初始加载 + 实时订阅 + 切回标签页自动同步
   useEffect(() => {
     refresh();
     let t;
@@ -90,13 +102,37 @@ export default function App() {
     };
   }, [refresh]);
 
+  // 解析兼容路由（旧 #/c/:id）
+  const resolvedRoute = useMemo(() => {
+    if (route.page === 'legacyCat') {
+      const found = categories.find((c) => c.id === route.cat);
+      return { page: 'browse', kind: found?.kind || 'video', cat: route.cat };
+    }
+    return route;
+  }, [route, categories]);
+
+  const currentItem = resolvedRoute.page === 'watch' ? items.find((v) => v.id === resolvedRoute.id) : null;
+
+  // 修复移动端/旧链接失效路由：若加载完成后对应素材不存在，自动回到品牌主页而不是显示报错页
   useEffect(() => {
-    if (route.page === 'home') setLastCat(route.cat);
+    if (!loading && !loadError && resolvedRoute.page === 'watch' && !currentItem) {
+      history.replaceState(null, '', `${location.pathname}${location.search}#/`);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+  }, [loading, loadError, resolvedRoute.page, resolvedRoute.id, currentItem]);
+
+  useEffect(() => {
+    if (resolvedRoute.page === 'browse') {
+      const base = resolvedRoute.kind === 'image' ? '#/images' : '#/videos';
+      setLastBrowse(resolvedRoute.cat === 'all' ? base : `${base}/${resolvedRoute.cat}`);
+    } else if (resolvedRoute.page === 'brand') {
+      setLastBrowse('#/');
+    }
     setDrawer(false);
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [route.page, route.cat, route.id]);
+  }, [resolvedRoute.page, resolvedRoute.kind, resolvedRoute.cat, resolvedRoute.id]);
 
-  // 全局拖拽上传
+  // 全局拖拽上传（支持视频与图片）
   const dragDepth = useRef(0);
   useEffect(() => {
     const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -117,11 +153,10 @@ export default function App() {
       e.preventDefault();
       dragDepth.current = 0;
       setDragging(false);
-      const files = [...e.dataTransfer.files].filter(
-        (f) => f.type.startsWith('video/') || /\.(mp4|mov|webm|mkv|m4v|ogv)$/i.test(f.name)
-      );
-      if (!files.length) return toast('请拖入视频文件', 'error');
-      setUpload((u) => ({ files: [...(u?.files || []), ...files] }));
+      const files = [...e.dataTransfer.files].filter((f) => isVideoFile(f) || isImageFile(f));
+      if (!files.length) return toast('请拖入视频或图片文件', 'error');
+      const kind = isImageFile(files[0]) ? 'image' : 'video';
+      setUpload((u) => ({ kind: u?.kind || kind, files: [...(u?.files || []), ...files] }));
     };
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragover', over);
@@ -136,21 +171,25 @@ export default function App() {
   }, [toast]);
 
   const counts = useMemo(() => {
-    const m = { all: videos.length, none: 0 };
-    for (const v of videos) {
-      const k = v.category_id && categories.some((c) => c.id === v.category_id) ? v.category_id : 'none';
-      m[k] = (m[k] || 0) + 1;
+    const out = { video: { all: 0, none: 0 }, image: { all: 0, none: 0 } };
+    const catById = new Map(categories.map((c) => [c.id, c]));
+    for (const v of items) {
+      const k = v.media_type === 'image' ? 'image' : 'video';
+      out[k].all++;
+      const c = v.category_id ? catById.get(v.category_id) : null;
+      const bucket = c && c.kind === k ? c.id : 'none';
+      out[k][bucket] = (out[k][bucket] || 0) + 1;
     }
-    return m;
-  }, [videos, categories]);
+    return out;
+  }, [items, categories]);
 
   const actions = {
-    async addCategory(name) {
+    async addCategory(name, kind = 'video') {
       name = name.trim();
       if (!name) return null;
       try {
-        const c = await store.addCategory(name);
-        toast(`已创建分类「${name}」`);
+        const c = await store.addCategory(name, kind);
+        toast(`已创建${kind === 'image' ? '图片' : '视频'}分类「${name}」`);
         refresh();
         return c;
       } catch (e) {
@@ -169,10 +208,10 @@ export default function App() {
       }
     },
     async deleteCategory(c) {
-      if (!confirm(`删除分类「${c.name}」？\n该分类下的视频不会被删除，将移至「未分类」。`)) return;
+      if (!confirm(`删除分类「${c.name}」？\n该分类下的素材不会被删除，将移至「未分类」。`)) return;
       try {
         await store.deleteCategory(c.id);
-        if (route.cat === c.id) location.hash = '#/';
+        if (resolvedRoute.cat === c.id) location.hash = c.kind === 'image' ? '#/images' : '#/videos';
         toast('分类已删除');
         refresh();
       } catch (e) {
@@ -180,13 +219,14 @@ export default function App() {
       }
     },
     async deleteVideo(v) {
-      if (!confirm(`确定删除视频「${v.title}」？此操作不可恢复。`)) return;
+      const noun = v.media_type === 'image' ? '图片' : '视频';
+      if (!confirm(`确定删除${noun}「${v.title}」？此操作不可恢复。`)) return;
       try {
         await store.deleteVideo(v);
-        if (route.page === 'watch' && route.id === v.id) {
-          location.hash = lastCat === 'all' ? '#/' : `#/c/${lastCat}`;
+        if (resolvedRoute.page === 'watch' && resolvedRoute.id === v.id) {
+          location.hash = lastBrowse || (v.media_type === 'image' ? '#/images' : '#/videos');
         }
-        toast('视频已删除');
+        toast(`${noun}已删除`);
         refresh();
       } catch (e) {
         toast(e.message, 'error');
@@ -204,10 +244,28 @@ export default function App() {
     },
   };
 
-  const isWatch = route.page === 'watch';
+  const isWatch = resolvedRoute.page === 'watch';
   const sidebarMode = isWatch || !wide ? 'drawer' : railFull ? 'full' : 'mini';
-  const currentVideo = isWatch ? videos.find((v) => v.id === route.id) : null;
-  const activeCat = isWatch ? currentVideo?.category_id || 'none' : route.cat;
+  const activeKind =
+    resolvedRoute.page === 'browse'
+      ? resolvedRoute.kind
+      : isWatch
+      ? currentItem?.media_type === 'image'
+        ? 'image'
+        : 'video'
+      : 'video';
+  const activeCat =
+    resolvedRoute.page === 'browse'
+      ? resolvedRoute.cat
+      : isWatch
+      ? currentItem?.category_id || 'none'
+      : null;
+  const activeTab = resolvedRoute.page === 'brand' ? 'brand' : activeKind;
+
+  const openUpload = (preferKind) => {
+    const k = preferKind || (resolvedRoute.page === 'browse' ? resolvedRoute.kind : 'video');
+    setUpload({ files: [], kind: k });
+  };
 
   const onMenu = () => (sidebarMode === 'drawer' ? setDrawer((d) => !d) : setRailFull((f) => !f));
   const onSearch = (val, submit = false) => {
@@ -217,13 +275,15 @@ export default function App() {
 
   return (
     <div className={`app sb-${sidebarMode}`}>
+      <SplashLoader loading={loading} />
       <Header
         q={q}
         onSearch={onSearch}
         onMenu={onMenu}
-        onUpload={() => setUpload({ files: [] })}
+        onUpload={() => openUpload()}
         theme={theme}
         onTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        activeTab={activeTab}
       />
       <Sidebar
         mode={sidebarMode}
@@ -231,7 +291,9 @@ export default function App() {
         onClose={() => setDrawer(false)}
         categories={categories}
         counts={counts}
-        active={activeCat}
+        activePage={resolvedRoute.page}
+        activeKind={activeKind}
+        activeCat={activeCat}
         actions={actions}
         isCloud={isCloud}
       />
@@ -239,31 +301,46 @@ export default function App() {
         {loadError && (
           <div className="banner error">
             数据加载失败：{loadError}
-            <button className="btn sm" onClick={refresh}>重试</button>
+            <button className="btn sm" onClick={refresh}>
+              重试
+            </button>
           </div>
         )}
-        {isWatch ? (
-          <WatchPage
-            key={route.id}
-            video={currentVideo}
+        {resolvedRoute.page === 'brand' ? (
+          <BrandHome
             loading={loading}
-            videos={videos}
+            items={items}
+            categories={categories}
+            counts={counts}
+            q={q}
+            clearSearch={() => setQ('')}
+            onEdit={setEditing}
+            onDelete={actions.deleteVideo}
+            onUpload={openUpload}
+          />
+        ) : isWatch ? (
+          <WatchPage
+            key={resolvedRoute.id}
+            video={currentItem}
+            loading={loading}
+            videos={items}
             categories={categories}
             onEdit={setEditing}
             onDelete={actions.deleteVideo}
           />
         ) : (
           <HomePage
+            kind={resolvedRoute.kind}
             loading={loading}
-            videos={videos}
+            items={items}
             categories={categories}
             counts={counts}
-            cat={route.cat}
+            cat={resolvedRoute.cat}
             q={q}
             clearSearch={() => setQ('')}
             onEdit={setEditing}
             onDelete={actions.deleteVideo}
-            onUpload={() => setUpload({ files: [] })}
+            onUpload={openUpload}
           />
         )}
       </main>
@@ -271,8 +348,9 @@ export default function App() {
       {upload && (
         <UploadModal
           initialFiles={upload.files}
+          initialKind={upload.kind}
           categories={categories}
-          defaultCat={isWatch ? currentVideo?.category_id : route.cat}
+          defaultCat={resolvedRoute.page === 'browse' ? resolvedRoute.cat : currentItem?.category_id}
           onAddCategory={actions.addCategory}
           onClose={() => setUpload(null)}
           onUploaded={refresh}
@@ -291,8 +369,8 @@ export default function App() {
         <div className="drop-overlay">
           <div className="drop-box">
             <img src="./logo.png?v=2" alt="" width="56" height="56" className="drop-logo" />
-            <strong>松开即可上传视频</strong>
-            <span>支持 MP4、MOV、WebM 等多文件同时拖入</span>
+            <strong>松开即可上传素材</strong>
+            <span>支持视频（MP4 / MOV / WebM）与图片（PNG / JPG / WebP / GIF）</span>
           </div>
         </div>
       )}

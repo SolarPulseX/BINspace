@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconMore, IconEdit, IconTrash, IconDownload, IconLink, IconPlay } from '../icons';
-import { colorOf, fmtDuration, fmtViews, timeAgo } from '../utils';
+import { IconMore, IconEdit, IconTrash, IconDownload, IconLink, IconPlay, IconImage } from '../icons';
+import { colorOf, extLabel, fmtDuration, fmtViews, timeAgo } from '../utils';
 import { useToast } from './Toast';
 
 export function shareUrl(id) {
@@ -8,6 +8,7 @@ export function shareUrl(id) {
 }
 
 export function Thumb({ v, hoverPlay = true }) {
+  const isImg = v.media_type === 'image';
   const [hover, setHover] = useState(false);
   const [playing, setPlaying] = useState(false);
   const timer = useRef();
@@ -15,7 +16,7 @@ export function Thumb({ v, hoverPlay = true }) {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const enter = () => {
-    if (!hoverPlay) return;
+    if (isImg || !hoverPlay) return;
     timer.current = setTimeout(() => setHover(true), 380);
   };
   const leave = () => {
@@ -28,16 +29,18 @@ export function Thumb({ v, hoverPlay = true }) {
     if (el?.duration) el.parentElement.style.setProperty('--p', `${(el.currentTime / el.duration) * 100}%`);
   };
 
+  const imgBadge = isImg ? (v.width && v.height ? `${v.width}×${v.height}` : extLabel(v.video_path)) : '';
+
   return (
-    <div className="thumb" onMouseEnter={enter} onMouseLeave={leave}>
+    <div className={`thumb ${isImg ? 'is-image' : ''}`} onMouseEnter={enter} onMouseLeave={leave}>
       {v.thumb_url ? (
         <img src={v.thumb_url} alt="" loading="lazy" />
       ) : (
         <div className="thumb-fallback" style={{ '--c': colorOf(v.title) }}>
-          <IconPlay width="40" height="40" />
+          {isImg ? <IconImage width="38" height="38" /> : <IconPlay width="40" height="40" />}
         </div>
       )}
-      {hover && v.video_url && (
+      {!isImg && hover && v.video_url && (
         <video
           ref={vidRef}
           className={`preview ${playing ? 'on' : ''}`}
@@ -50,12 +53,13 @@ export function Thumb({ v, hoverPlay = true }) {
           onTimeUpdate={progress}
         />
       )}
-      {playing && (
+      {!isImg && playing && (
         <div className="preview-track">
           <div className="preview-bar" />
         </div>
       )}
-      {v.duration > 0 && <span className="duration">{fmtDuration(v.duration)}</span>}
+      {!isImg && v.duration > 0 && <span className="duration">{fmtDuration(v.duration)}</span>}
+      {isImg && imgBadge && <span className="duration">{imgBadge}</span>}
     </div>
   );
 }
@@ -64,6 +68,8 @@ export function VideoMenu({ v, onEdit, onDelete, align = 'right' }) {
   const [open, setOpen] = useState(false);
   const toast = useToast();
   const ref = useRef();
+  const isImg = v.media_type === 'image';
+
   useEffect(() => {
     if (!open) return;
     const close = (e) => !ref.current?.contains(e.target) && setOpen(false);
@@ -105,7 +111,7 @@ export function VideoMenu({ v, onEdit, onDelete, align = 'right' }) {
               setOpen(false);
             }}
           >
-            <IconDownload width="16" height="16" /> 下载原视频
+            <IconDownload width="16" height="16" /> {isImg ? '下载原图' : '下载原视频'}
           </a>
           <button onClick={act(() => onEdit(v))}>
             <IconEdit width="16" height="16" /> 编辑信息 / 分类
@@ -121,7 +127,9 @@ export function VideoMenu({ v, onEdit, onDelete, align = 'right' }) {
 }
 
 export default function VideoCard({ v, category, onEdit, onDelete }) {
+  const isImg = v.media_type === 'image';
   const catName = category?.name || '未分类';
+  const base = isImg ? '#/images' : '#/videos';
   return (
     <a className="card" href={`#/watch/${v.id}`}>
       <Thumb v={v} />
@@ -137,13 +145,13 @@ export default function VideoCard({ v, category, onEdit, onDelete }) {
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                location.hash = `#/c/${category?.id || 'none'}`;
+                location.hash = `${base}/${category?.id || 'none'}`;
               }}
             >
               {catName}
             </span>
             <span className="sub">
-              {fmtViews(v.views)} · {timeAgo(v.created_at)}
+              {fmtViews(v.views, v.media_type)} · {timeAgo(v.created_at)}
             </span>
           </div>
         </div>
