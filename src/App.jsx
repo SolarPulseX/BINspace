@@ -290,7 +290,7 @@ export default function App() {
       {dragging && (
         <div className="drop-overlay">
           <div className="drop-box">
-            <img src="./logo.png" alt="" width="56" height="56" className="drop-logo" />
+            <img src="./logo.png?v=2" alt="" width="56" height="56" className="drop-logo" />
             <strong>松开即可上传视频</strong>
             <span>支持 MP4、MOV、WebM 等多文件同时拖入</span>
           </div>

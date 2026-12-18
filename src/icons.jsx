@@ -134,7 +134,7 @@ export const IconBack = S(
 export const Logo = ({ size = 28 }) => (
   <img
     className="brand-logo"
-    src="./logo.png"
+    src="./logo.png?v=2"
     alt="BINspace"
     width={size}
     height={size}
